@@ -34,3 +34,67 @@ def test_la_tokenizer_secum(la_tokenizer):
 def test_la_tokenizer_demonstrative_ne(la_tokenizer, text, expected_tokens):
     tokens = la_tokenizer(text)
     assert [t.text for t in tokens] == expected_tokens
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # praenomen
+        "App.",
+        # nomina gentilicia
+        "Ael.",
+        "Corn.",
+        "Sempr.",
+        "Val.",
+        "Verg.",
+        "Fl.",
+        "Cass.",
+        # voting tribes, incl. the received three-letter epigraphic forms
+        "Arn.",
+        "Ouf.",
+        "Volt.",
+        "Clu.",
+        "Suc.",
+        "Pob.",
+        # military / epithet / magistracy / epigraphic
+        "Leg.",
+        "Germ.",
+        "Praef.",
+        "PRAET.",
+        "S.P.Q.R.",
+    ],
+)
+def test_la_nomina_abbreviations(la_tokenizer, text):
+    tokens = la_tokenizer(text)
+    assert len(tokens) == 1
+    assert tokens[0].text == text
+
+
+def test_la_abbreviated_filiation(la_tokenizer):
+    """Abbreviated tria nomina + filiation tokenize as single-token units."""
+    tokens = la_tokenizer("M. Corn. Sp. f. Scipio")
+    assert [t.text for t in tokens] == ["M.", "Corn.", "Sp.", "f.", "Scipio"]
+
+
+@pytest.mark.parametrize("text", ["f.", "fl."])
+def test_la_hand_picked_lowercase(la_tokenizer, text):
+    tokens = la_tokenizer(text)
+    assert len(tokens) == 1
+    assert tokens[0].text == text
+
+
+@pytest.mark.parametrize(
+    "text,expected_tokens",
+    [
+        ("cor.", ["cor", "."]),
+        ("ter.", ["ter", "."]),
+        ("sal.", ["sal", "."]),
+        ("pol.", ["pol", "."]),
+    ],
+)
+def test_la_no_lowercase_forms_shipped(la_tokenizer, text, expected_tokens):
+    """Guard: the refactor must not re-open blanket lowercasing. A common
+    lowercase word sharing a stem with an abbreviation must still split its
+    trailing period."""
+    tokens = la_tokenizer(text)
+    assert [t.text for t in tokens] == expected_tokens
