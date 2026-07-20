@@ -54,8 +54,9 @@ _exc.update(
 
 def _capitalize_permutations(abbrev):
     """
-    For abbreviations with at least two periods, return all capitalization permutations for each segment.
-    E.g. 'A.U.C.' -> ['A.U.C.', 'a.U.C.', 'A.u.C.', 'a.u.C.', ...]
+    For abbreviations with at least two periods, return capitalization permutations for each segment,
+    excluding the all-lowercase form to prevent lowercase keys from swallowing sentence-final periods.
+    E.g. 'A.U.C.' -> ['A.U.C.', 'a.U.C.', 'A.u.C.', 'A.U.c.', ...] (excludes 'a.u.c.')
     """
     if abbrev.count(".") < 2:
         return [abbrev]
@@ -65,6 +66,9 @@ def _capitalize_permutations(abbrev):
     parts = core.split(".")
     perms = []
     for combo in itertools.product(*[(p.lower(), p.upper()) for p in parts]):
+        # Skip the all-lowercase combination to avoid sentence-final period collision
+        if not any(part == part.upper() for part in combo):
+            continue
         perm = ".".join(combo)
         if trailing_period:
             perm += "."
@@ -76,7 +80,7 @@ def _capitalize_permutations(abbrev):
 # https://en.wikipedia.org/wiki/Praenomen (retrieved 2025-12-22)
 _abbrev_exc_praenomina = (
     # Masculine
-    "Agr. Ap. App. A. K. D. F. C. Cn. L. Mam. M'. M. N. Oct. Opet. Post. Pro. P. Q. Sert. Ser. Sex. S. St. Ti. T. V. Vol. Vop. "
+    "Agr. Ap. App. A. K. D. F. C. Cn. L. Mam. M'. M. N. Oct. Opet. Post. Pro. P. Q. Sert. Ser. Sex. Sext. S. St. Ti. T. V. Vol. Vop. "
     # Feminine
     "Ap. A. D. F. C. Cn. H. L. Mai. Mam. M'. M. Min. N. Oct. Post. Pro. P. Q. Seq. Ser. Sex. Sp. St. Ti. T. V. Vol. Vop."
 ).split()
@@ -172,15 +176,18 @@ _abbrev_exc = (
     + _abbrev_exc_epigraphic
 )
 
-# Build all abbreviation variants (v/u and capitalization permutations)
-_abbrev_exc = [
-    perm
-    for item in _abbrev_exc
-    for variant in (item, item.replace("v", "u").replace("V", "U"))
-    for perm in (
-        _capitalize_permutations(variant) if variant.count(".") >= 2 else [variant]
-    )
-]
+# Build all abbreviation variants (v/u, uppercase for single-period, and capitalization permutations)
+_abbrev_exc_variants = []
+for item in _abbrev_exc:
+    # Generate v/u variants
+    for variant in (item, item.replace("v", "u").replace("V", "U")):
+        # For multi-period abbreviations, use permutation helper (excludes all-lowercase)
+        _abbrev_exc_variants.extend(_capitalize_permutations(variant))
+        # For single-period abbreviations, add explicit uppercase variant
+        if variant.count(".") == 1:
+            _abbrev_exc_variants.append(variant.upper())
+
+_abbrev_exc = _abbrev_exc_variants
 
 # Hand-picked lowercase abbreviations. The pipeline above intentionally does not
 # lowercase the abbreviation lists, since a lowercase key can swallow the period
